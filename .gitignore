@@ -1,7 +1,8 @@
 *.pdf
-*.sh
 
 *.bf
 *.ws
-brainf
+brainfrick
 whitespace
+
+testprograms
