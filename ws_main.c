@@ -7,6 +7,9 @@
 #ifndef _ERROR
 #include "error.h"
 #endif
+#ifndef _IO
+#include "io.h"
+#endif
 
 // TODO: Configure each of the options to handle their own processes
 int main(int argc, char *argv[])
@@ -22,14 +25,22 @@ int main(int argc, char *argv[])
     /* Interpreter */
     else if (strcmp(argv[1], "run") == 0)
     {
-        source_file = fopen(argv[2], "r");
-        if (ws_load(source_file) == 0)
+        set_file_name(argv[2]);
+        init_file(argv[2]);
+
+        ws_load();
+        if (count_error() == 0)
         {
             if (ws_run() == 1)
             {
                 print_errors();
                 exit(1);
             }
+        }
+        else
+        {
+            print_errors();
+            exit(1);
         }
     }
     

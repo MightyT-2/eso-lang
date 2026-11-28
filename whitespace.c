@@ -5,9 +5,7 @@
 // TODO: proper error handling
 // TODO: memory management
 
-#include <stdio.h>
 #include <string.h>
-#include <unistd.h>
 #include <stdint.h>
 #include <stdlib.h>
 #ifndef _STACK
@@ -22,6 +20,10 @@
 #ifndef _INSTRUCTION
 #include "instruction.h"
 #endif
+#ifndef _IO
+#include "io.h"
+#endif
+
 
 #define NOCOLOR                  "\x1b[0m"
 #define RED_FORE                 "\x1b[31m"
@@ -36,15 +38,6 @@
 #define BLUE_BACK                "\x1b[44m"
 #define MAGENTA_BACK             "\x1b[45m"
 #define CYAN_BACK                "\x1b[46m"
-#define ERR_STACK_OVERFLOW       "Exiting. Stack overflow.\r\n"
-#define ERR_STACK_UNDERFLOW      "Exiting. Stack underflow.\r\n"
-#define ERR_CALL_STACK_OVERFLOW  "Exiting. Call stack overflow.\r\n"
-#define ERR_CALL_STACK_UNDERFLOW "Exiting. Call stack underflow.\r\n"
-#define ERR_INVAL_INSTRUCT       "Exiting. Invalid instruction.\r\n"
-#define ERR_DIV_ZERO             "Exiting. Divide by zero.\r\n"
-#define ERR_NOT_NUMBER           "Exiting. Not a number.\r\n"
-#define ERR_NO_INTEGER           "Exiting. No integer parameter.\r\n"
-#define HERE                     "here\r\n"
 #define STD_OUTPUT               1
 
 typedef struct strchar
@@ -64,58 +57,43 @@ void debug_step()
 }
 
 /* Searches a file pointer for the next whitespace character */
-char find_next_token(FILE *source_file)
+char find_next_token(int *line, int *column)
 {
     char next_char;
 
     /* Loop until a valid character is found */
     do
     {
-        next_char = fgetc(source_file);
-        // if (next_char == ' ')
-        // {
-        //     printf("[Space]    ");
-        // }
-        // else if (next_char == '\t')
-        // {
-        //     printf("[Tab]      ");
-        // }
-        // else if (next_char == '\n')
-        // {
-        //     printf("[Line Feed]");
-        // }
-        // printf("Token Found: %d\r\n", next_char);
+        next_char = file_next_char(line, column);
     } while(next_char != ' ' && next_char != '\t' && next_char != '\n' && next_char != EOF);
     
     return next_char;
 }
 
 /* Converts whitespace bits to a 64 bit integer */
-int64_t get_int(FILE *source_file)
+ERROR_CODE get_int(int64_t *return_int, int *line, int *column)
 {
-    int64_t return_int = 0;
     int     digit_count = 0;
     char    next_char,
             sign_char;
     
-    sign_char = find_next_token(source_file);
+    *return_int = 0;
+    sign_char = find_next_token(line, column);
     if (sign_char == '\n')
     {
-        return 0;
+        return no_error;
     }
     if (sign_char == EOF)
     {
-        printf("Exiting. No integer parameter.\n");
-        exception = 1;
-        return 1;
+        return unexpected_token;
     }
     
-    while ((next_char = find_next_token(source_file)) != '\n')
+    while ((next_char = find_next_token(0, 0)) != '\n')
     {
         if (next_char == ' ')
         {
-            return_int = return_int << 1;
-            if (return_int != 0)
+            *return_int <<= 1;
+            if (*return_int != 0)
             {
                 digit_count++;
             }
@@ -123,55 +101,51 @@ int64_t get_int(FILE *source_file)
         
         else if (next_char == '\t')
         {
-            return_int = return_int << 1;
-            return_int++;
+            *return_int <<= 1;
+            (*return_int)++;
             digit_count++;
         }
         
         else if (next_char == EOF)
         {
-            printf("Exiting. Invalid integer.\n");
-            exception = 1;
-            return 1;
+            return unexpected_token;
         }
         if (digit_count > 64)
         {
-            printf("Exiting. Integer too large.\n");
-            exception = 1;
-            return 1;
+            return unexpected_token;
         }
     }
     
     if (sign_char == '\t')
     {
-        return_int = -return_int;
+        *return_int = -*return_int;
     }
 
-    return return_int;
+    return no_error;
 }
 
 /* Converts whitespace bits to an instructor label */
 /* TODO: Use realloc() */
-char *get_label(FILE *source_file)
+ERROR_CODE get_label(char **return_label, int *line, int *column)
 {
-    char    *return_label,
-            *label_entry,
+    char    *label_entry,
             next_char;
     int     char_count    = 0;
     strchar *label_holder = NULL,
             *curr_char    = NULL;
 
     /* Loop until a line feed is enountered */
-    while ((next_char = find_next_token(source_file)) != '\n')
+    while ((next_char = find_next_token(line, column)) != '\n')
     {
+        line = 0;
+        column = 0;
 
         /* Initialize the label */
         if (label_holder == NULL)
         {
             if ((label_holder = (strchar *)calloc(1, sizeof(strchar))) == NULL)
             {
-                printf("Exiting. Allocation error.\n");
-                return NULL;
+                return unexpected_token;
             }
             curr_char = label_holder;
         }
@@ -192,15 +166,14 @@ char *get_label(FILE *source_file)
         /* Exit if the next character is invalid */
         else if (next_char == EOF)
         {
-            printf("Exiting. Invalid label.\n");
-            return NULL;
+            return unexpected_token;
         }
         char_count++;
     }
 
     /* Initialize the return label */
-    return_label = (char *)calloc(char_count + 1, sizeof(char));
-    label_entry = return_label;
+    *return_label = (char *)calloc(char_count + 1, sizeof(char));
+    label_entry = *return_label;
     
     /* Add characters to the label */
     for (curr_char = label_holder; curr_char->next_character != NULL; curr_char = curr_char->next_character)
@@ -208,8 +181,10 @@ char *get_label(FILE *source_file)
         *label_entry = curr_char->character;
         label_entry++;
     }
+
+    *label_entry = '\0';
     
-    return return_label;
+    return no_error;
 }
 
 /* Convert the whitespace source code to a legible format */
@@ -274,325 +249,283 @@ int ws_echo(char* file_name)
 }
 
 /* Loads the instructions into a process */
-int ws_load(FILE *source_file)
+int ws_load()
 {
-    char        next_char;
+    char next_char;
+    char *next_label;
+    int64_t next_int;
+    int  line_1 = 0,
+         column_1 = 0,
+         line_2 = 0,
+         column_2 = 0;
+         
     
     /* Loop until an end of file character is encountered */
-    while ((next_char = find_next_token(source_file)) != EOF)
+    do
     {
-        
-        /* Stack Manipulation */
-        if (next_char == ' ')
+        switch((next_char = find_next_token(&line_1, &column_1)))
         {
-            // 1  | [Space][Space] | Number | Push a number to the stack |
-            if ((next_char = find_next_token(source_file)) == ' ')
-            {
-                add_instruction(instruct_push, get_int(source_file), NULL, 0, 0);
-            }
+            /* Stack Manipulation */
+            case ' ':
+                switch(find_next_token(0, 0))
+                {
+                    // 1  | [Space][Space] | Number | Push a number to the stack |
+                    case ' ':
+                        log_error(get_int(&next_int, &line_2, &column_2), line_2, column_2);
+                        add_instruction(instruct_push, next_int, NULL, line_1, column_1);
+                        break;
+
+                    case '\t':
+                        switch(find_next_token(0, 0))
+                        {
+                            // 2  | [Space][Tab][Space] | Number | Copy the nth item on the stack (given by the argument) onto the top of the stack (v0.3) |
+                            case ' ':
+                                log_error(get_int(&next_int, &line_2, &column_2), line_2, column_2);
+                                add_instruction(instruct_copy, next_int, NULL, line_1, column_1);
+                                break;
+                            
+                            // 3  | [Space][Tab][LF] | Number | Slide n items off the stack, keeping the top item (v0.3) |
+                            case '\n':
+                                log_error(get_int(&next_int, &line_2, &column_2), line_2, column_2);
+                                add_instruction(instruct_slide, next_int, NULL, line_1, column_1);
+                                break;
+
+                            default:
+                                log_error(unexpected_token, line_1, column_1);
+                                return 1;
+                        }
+                        break;
+
+                    case '\n':
+                        switch(find_next_token(0, 0))
+                        {
+                            // 4  | [Space][LF][Space] | - | Duplicate the top item on the stack |
+                            case ' ':
+                                add_instruction(instruct_dup, 0, NULL, line_1, column_1);
+                                break;
+
+                            // 5  | [Space][LF][Tab] | - | Swap the top two items on the stack |
+                            case '\t':
+                                add_instruction(instruct_swap, 0, NULL, line_1, column_1);
+                                break;
+
+                            // 6  | [Space][LF][LF] | - | Discard the top item on the stack |
+                            case '\n':
+                                add_instruction(instruct_discard, 0, NULL, line_1, column_1);
+                                break;
+
+                            default:
+                                log_error(unexpected_token, line_1, column_1);
+                        }
+                        break;
+
+                    default:
+                        log_error(unexpected_token, line_1, column_1);
+                }
+                break;
             
-            else if (next_char == '\t')
-            {
-                // 2  | [Space][Tab][Space] | Number | Copy the nth item on the stack (given by the argument) onto the top of the stack (v0.3) |
-                if ((next_char = find_next_token(source_file)) == ' ')
+            /* Tab */
+            case '\t':
+                switch(find_next_token(0, 0))
                 {
-                    add_instruction(instruct_copy, get_int(source_file), NULL, 0, 0);
+                    /* Arithmetic */
+                    case ' ':
+                        switch(find_next_token(0, 0))
+                        {
+                            case ' ':
+                                switch(find_next_token(0, 0))
+                                {
+                                    // 7  | [Tab][Space][Space][Space] | - | Addition |
+                                    case ' ':
+                                        add_instruction(instruct_add, 0, NULL, line_1, column_1);
+                                        break;
+                                    
+                                    // 8  | [Tab][Space][Space][Tab] | - | Subtraction |
+                                    case '\t':
+                                        add_instruction(instruct_sub, 0, NULL, line_1, column_1);
+                                        break;
+
+                                    // 9  | [Tab][Space][Space][LF] | - | Multiplication |
+                                    case '\n':
+                                        add_instruction(instruct_multi, 0, NULL, line_1, column_1);
+                                        break;
+
+                                    default:
+                                        log_error(unexpected_token, line_1, column_1);
+                                }
+                                break;
+                            
+                            case '\t':
+                                switch(find_next_token(0, 0))
+                                {
+                                    // 10 | [Tab][Space][Tab][Space] | - | Integer Division |
+                                    case ' ':
+                                        add_instruction(instruct_div, 0, NULL, line_1, column_1);
+                                        break;
+                                    
+                                    // 11 | [Tab][Space][Tab][Tab] | - | Modulo |
+                                    case '\t':
+                                        add_instruction(instruct_mod, 0, NULL, line_1, column_1);
+                                        break;
+
+                                    default:
+                                        log_error(unexpected_token, line_1, column_1);
+                                }
+                                break;
+
+                            default:
+                                log_error(unexpected_token, line_1, column_1);
+                        }
+                        break;
+                    
+                    /* Heap Access */
+                    case '\t':
+                        switch(find_next_token(0, 0))
+                        {
+                            // 12 | [Tab][Tab][Space] | - | Store |
+                            case ' ':
+                                add_instruction(instruct_store, 0, NULL, line_1, column_1);
+                                break;
+                            
+                            // 13 | [Tab][Tab][Tab] | - | Retrieve |
+                            case '\t':
+                                add_instruction(instruct_fetch, 0, NULL, line_1, column_1);
+                                break;
+
+                            default:
+                                log_error(unexpected_token, line_1, column_1);
+                        }
+                        break;
+
+                    /* Input/Output */
+                    case '\n':
+                        switch(find_next_token(0, 0))
+                        {
+                            case ' ':
+                                switch(find_next_token(0, 0))
+                                {
+                                    // 14 | [Tab][LF][Space][Space] | - | Output the character at the top of the stack |
+                                    case ' ':
+                                        add_instruction(instruct_output_c, 0, NULL, line_1, column_1);
+                                        break;
+                                    
+                                    // 15 | [Tab][LF][Space][Tab] | - | Output the number at the top of the stack |
+                                    case '\t':
+                                        add_instruction(instruct_output_i, 0, NULL, line_1, column_1);
+                                        break;
+
+                                    default:
+                                        log_error(unexpected_token, line_1, column_1);
+                                }
+                                break;
+
+                            case '\t':
+                                switch(find_next_token(0, 0))
+                                {
+                                    // 16 | [Tab][LF][Tab][Space] | - | Read a character and place it in the location given by the top of the stack |
+                                    case ' ':
+                                        add_instruction(instruct_input_c, 0, NULL, line_1, column_1);
+                                        break;
+                                    
+                                    // 17 | [Tab][LF][Tab][Tab] | - | Read a number and place it in the location given by the top of the stack |
+                                    case '\t':
+                                        add_instruction(instruct_input_i, 0, NULL, line_1, column_1);
+                                        break;
+
+                                    default:
+                                        log_error(unexpected_token, line_1, column_1);
+                                }
+                                break;
+
+                            default:
+                                log_error(unexpected_token, line_1, column_1);
+                        }
+                        break;
+
+                    default:
+                        log_error(unexpected_token, line_1, column_1);
                 }
-                
-                // 3  | [Space][Tab][LF] | Number | Slide n items off the stack, keeping the top item (v0.3) |
-                else if (next_char == '\n')
+                break;
+
+            /* Flow Control */
+            case '\n':
+                switch(find_next_token(0, 0))
                 {
-                    add_instruction(instruct_slide, get_int(source_file), NULL, 0, 0);
+                    case ' ':
+                        switch(find_next_token(0, 0))
+                        {
+                            //    | [LF][Space][Space] | Label | Mark a location in the program |
+                            case ' ':
+                                log_error(get_label(&next_label, &line_2, &column_2), line_2, column_2);
+                                add_label(next_label);
+                                break;
+
+                            // 18 | [LF][Space][Tab] | Label | Call a subroutine |
+                            case '\t':
+                                log_error(get_label(&next_label, &line_2, &column_2), line_2, column_2);
+                                add_instruction(instruct_call, 0, next_label, line_1, column_1);
+                                break;
+
+                            // 19 | [LF][Space][LF] | Label | Jump unconditionally to a label |
+                            case '\n':
+                                log_error(get_label(&next_label, &line_2, &column_2), line_2, column_2);
+                                add_instruction(instruct_jump, 0, next_label, line_1, column_1);
+                                break;
+
+                            default:
+                                log_error(unexpected_token, line_1, column_1);
+                        }
+                        break;
+                    
+                    case '\t':
+                        switch(find_next_token(0, 0))
+                        {
+                            // 20 | [LF][Tab][Space] | Label | Jump to a label if the top of the stack is zero |
+                            case ' ':
+                                log_error(get_label(&next_label, &line_2, &column_2), line_2, column_2);
+                                add_instruction(instruct_jump_zero, 0, next_label, line_1, column_1);
+                                break;
+
+                            // 21 | [LF][Tab][Tab] | Label | Jump to a label if the top of the stack is negative |
+                            case '\t':
+                                log_error(get_label(&next_label, &line_2, &column_2), line_2, column_2);
+                                add_instruction(instruct_jump_neg, 0, next_label, line_1, column_1);
+                                break;
+
+                            // 22 | [LF][Tab][LF] | - | End a subroutine and transfer control back to the caller |
+                            case '\n':
+                                add_instruction(instruct_return, 0, NULL, line_1, column_1);
+                                break;
+
+                            default:
+                                log_error(unexpected_token, line_1, column_1);
+                        }
+                        break;
+
+                    case '\n':
+                        switch(find_next_token(0, 0))
+                        {
+                            // 23 | [LF][LF][LF] | - | End the program |
+                            case '\n':
+                                add_instruction(instruct_end, 0, NULL, line_1, column_1);
+                                break;
+
+                            default:
+                                log_error(unexpected_token, line_1, column_1);
+                        }
+                        break;
+
+                    default:
+                        log_error(unexpected_token, line_1, column_1);
                 }
-                
-                else
-                {
-                    printf(ERR_INVAL_INSTRUCT);
-                    printf("stack\n");
-                    return 1;
-                }
-            }
-            
-            else if (next_char == '\n')
-            {
-                // 4  | [Space][LF][Space] | - | Duplicate the top item on the stack |
-                if ((next_char = find_next_token(source_file)) == ' ')
-                {
-                    add_instruction(instruct_dup, 0, NULL, 0, 0);
-                }
-                
-                // 5  | [Space][LF][Tab] | - | Swap the top two items on the stack |
-                else if (next_char == '\t')
-                {
-                    add_instruction(instruct_swap, 0, NULL, 0, 0);
-                }
-                
-                // 6  | [Space][LF][LF] | - | Discard the top item on the stack |
-                else if (next_char == '\n')
-                {
-                    add_instruction(instruct_discard, 0, NULL, 0, 0);
-                }
-                
-                else
-                {
-                    printf(ERR_INVAL_INSTRUCT);
-                    printf("top of stack\n");
-                    return 1;
-                }
-            }
-            
-            else
-            {
-                printf(ERR_INVAL_INSTRUCT);
-                printf("stack 2\n");
-                return 1;
-            }
+                break;
+
+            case EOF:
+                break;
+            default:
+                log_error(unexpected_token, line_1, column_1);
         }
-        
-        /* Tab */
-        else if (next_char == '\t')
-        {
-            
-            /* Arithmetic */
-            if ((next_char = find_next_token(source_file)) == ' ')
-            {
-                if ((next_char = find_next_token(source_file)) == ' ')
-                {
-                    // 7  | [Tab][Space][Space][Space] | - | Addition |
-                    if ((next_char = find_next_token(source_file)) == ' ')
-                    {
-                        add_instruction(instruct_add, 0, NULL, 0, 0);
-                    }
-                    
-                    // 8  | [Tab][Space][Space][Tab] | - | Subtraction |
-                    else if (next_char == '\t')
-                    {
-                        add_instruction(instruct_sub, 0, NULL, 0, 0);
-                    }
-                    
-                    // 9  | [Tab][Space][Space][LF] | - | Multiplication |
-                    else if (next_char == '\n')
-                    {
-                        add_instruction(instruct_multi, 0, NULL, 0, 0);
-                    }
-                    
-                    else
-                    {
-                        printf(ERR_INVAL_INSTRUCT);
-                        printf("arithmetic\n");
-                        return 1;
-                    }
-                }
-                
-                else if (next_char == '\t')
-                {
-                    // 10 | [Tab][Space][Tab][Space] | - | Integer Division |
-                    if ((next_char = find_next_token(source_file)) == ' ')
-                    {
-                        add_instruction(instruct_div, 0, NULL, 0, 0);
-                    }
-                    
-                    // 11 | [Tab][Space][Tab][Tab] | - | Modulo |
-                    else if (next_char == '\t')
-                    {
-                        add_instruction(instruct_mod, 0, NULL, 0, 0);
-                    }
-                    
-                    else
-                    {
-                        printf(ERR_INVAL_INSTRUCT);
-                        printf("more arithmetic\n");
-                        return 1;
-                    }
-                }
-                
-                else
-                {
-                    printf(ERR_INVAL_INSTRUCT);
-                    printf("more aritmetic again\n");
-                    return 1;
-                }
-            }
-            
-            /* Heap Access */
-            else if (next_char == '\t')
-            {
-                // 12 | [Tab][Tab][Space] | - | Store |
-                if ((next_char = find_next_token(source_file)) == ' ')
-                {
-                    add_instruction(instruct_store, 0, NULL, 0, 0);
-                }
-                
-                // 13 | [Tab][Tab][Tab] | - | Retrieve |
-                else if (next_char == '\t')
-                {
-                    add_instruction(instruct_fetch, 0, NULL, 0, 0);
-                }
-                
-                else
-                {
-                    printf(ERR_INVAL_INSTRUCT);
-                    printf("heap access\n");
-                    return 1;
-                }
-            }
-            
-            
-            /* Input/Output */
-            else if (next_char == '\n')
-            {
-                if ((next_char = find_next_token(source_file)) == ' ')
-                {
-                    // 14 | [Tab][LF][Space][Space] | - | Output the character at the top of the stack |
-                    if ((next_char = find_next_token(source_file)) == ' ')
-                    {
-                        add_instruction(instruct_output_c, 0, NULL, 0, 0);
-                    }
-                    
-                    // 15 | [Tab][LF][Space][Tab] | - | Output the number at the top of the stack |
-                    else if (next_char == '\t')
-                    {
-                        add_instruction(instruct_output_i, 0, NULL, 0, 0);
-                    }
-                    
-                    else
-                    {
-                        printf(ERR_INVAL_INSTRUCT);
-                        printf("output\n");
-                        return 1;
-                    }
-                }
-                
-                else if (next_char == '\t')
-                {
-                    // 16 | [Tab][LF][Tab][Space] | - | Read a character and place it in the location given by the top of the stack |
-                    if ((next_char = find_next_token(source_file)) == ' ')
-                    {
-                        add_instruction(instruct_input_c, 0, NULL, 0, 0);
-                    }
-                    
-                    // 17 | [Tab][LF][Tab][Tab] | - | Read a number and place it in the location given by the top of the stack |
-                    else if (next_char == '\t')
-                    {
-                        add_instruction(instruct_input_i, 0, NULL, 0, 0);
-                    }
-                    
-                    else
-                    {
-                        printf(ERR_INVAL_INSTRUCT);
-                        printf("input\n");
-                        return 1;
-                    }
-                }
-                
-                else
-                {
-                    printf(ERR_INVAL_INSTRUCT);
-                    printf("in out\n");
-                    return 1;
-                }
-            }
-            
-            else
-            {
-                printf(ERR_INVAL_INSTRUCT);
-                printf("Tab options\n");
-                return 1;
-            }
-        }
-        
-        /* Flow Control */
-        else if (next_char == '\n')
-        {
-            if ((next_char = find_next_token(source_file)) == ' ')
-            {
-                //    | [LF][Space][Space] | Label | Mark a location in the program |
-                if ((next_char = find_next_token(source_file)) == ' ')
-                {
-                    add_label(get_label(source_file));
-                }
-                
-                // 18 | [LF][Space][Tab] | Label | Call a subroutine |
-                else if (next_char == '\t')
-                {
-                    add_instruction(instruct_call, 0, get_label(source_file), 0, 0);
-                }
-                
-                // 19 | [LF][Space][LF] | Label | Jump unconditionally to a label |
-                else if (next_char == '\n')
-                {
-                    add_instruction(instruct_jump, 0, get_label(source_file), 0, 0);
-                }
-                
-                else
-                {
-                    printf(ERR_INVAL_INSTRUCT);
-                    printf("jumps\n");
-                    return 1;
-                }
-                
-            }
-            
-            else if (next_char == '\t')
-            {
-                // 20 | [LF][Tab][Space] | Label | Jump to a label if the top of the stack is zero |
-                if ((next_char = find_next_token(source_file)) == ' ')
-                {
-                    add_instruction(instruct_jump_zero, 0, get_label(source_file), 0, 0);
-                }
-                
-                // 21 | [LF][Tab][Tab] | Label | Jump to a label if the top of the stack is negative |
-                else if (next_char == '\t')
-                {
-                    add_instruction(instruct_jump_neg, 0, get_label(source_file), 0, 0);
-                }
-                
-                // 22 | [LF][Tab][LF] | - | End a subroutine and transfer control back to the caller |
-                else if (next_char == '\n')
-                {
-                    add_instruction(instruct_return, 0, NULL, 0, 0);
-                }
-                
-                else
-                {
-                    printf(ERR_INVAL_INSTRUCT);
-                    printf("subroutines\n");
-                    return 1;
-                }
-                
-            }
-            
-            else if (next_char == '\n')
-            {
-                // 23 | [LF][LF][LF] | - | End the program |
-                if ((next_char = find_next_token(source_file)) == '\n')
-                {
-                    add_instruction(instruct_end, 0, NULL, 0, 0);
-                }
-                
-                else
-                {
-                    printf(ERR_INVAL_INSTRUCT);
-                    printf("end\n");
-                    return 1;
-                }
-            }
-            
-            else
-            {
-                printf(ERR_INVAL_INSTRUCT);
-                printf("flow control\n");
-                return 1;
-            }
-        }
-        
-        else
-        {
-            printf(ERR_INVAL_INSTRUCT);
-            printf("everything\n");
-            return 1;
-        }
-    }
+    } while (next_char != EOF);
 
     connect_labels();
     
@@ -604,15 +537,13 @@ int ws_run()
 {
     int64_t param,
             item_1,
-            item_2,
-            item_3;
-    int     is_error,
-            instruction,
-            line,
-            column;
+            item_2;
+    int     instruction,
+            line = 0,
+            column = 0;
     int     debug_int = 0;
     
-    log_error(start_program(), 0, 0);
+    log_error(start_program(), line, column);
 
     /* Loop until an end process instruction is reached */
     while (count_error() == 0)
@@ -723,20 +654,20 @@ int ws_run()
             /* Output the character at the top of the stack */
             case instruct_output_c:
                 log_error(pop(&item_1), line, column);
-                printf("%lc", (wchar_t) item_1);
+                print_char(item_1);
                 log_error(next_instruct(0), line, column);
                 break;
             
             /* Output the integer at the top of the stack */
             case instruct_output_i:
                 log_error(pop(&item_1), line, column);
-                printf("%ld", item_1);
+                print_int(item_1);
                 log_error(next_instruct(0), line, column);
                 break;
             
             /* Read a character and place it in a heap entry */
             case instruct_input_c:
-                scanf("%1lc", (wchar_t *)&item_1);
+                scan_char((wchar_t *)&item_1);
                 log_error(pop(&item_2), line, column);
                 store(item_2, item_1);
                 log_error(next_instruct(0), line, column);
@@ -744,34 +675,9 @@ int ws_run()
             
             /* Read an integer and place it in a heap entry */
             case instruct_input_i:
-                item_3 = 0;
-                scanf("%lc", (int *)&item_1);
-                if (item_1 == '-')
-                {
-                    item_2 = 1;
-                    scanf("%lc", (int *)&item_1);
-                }
-                else
-                {
-                    item_2 = 0;
-                }
-                while (item_1 != '\n')
-                {
-                    if (item_1 < '0' || item_1 > '9')
-                    {
-                        printf(ERR_NOT_NUMBER);
-                        return 1;
-                    }
-                    item_3 *= 10;
-                    item_3 += item_1 - '0';
-                    scanf("%lc", (int *)&item_1);
-                }
-                if (item_2)
-                {
-                    item_3 = -item_3;
-                }
-                log_error(pop(&item_1), line, column);
-                store(item_1, item_3);
+                log_error(scan_int(&item_1), line, column);
+                log_error(pop(&item_2), line, column);
+                store(item_2, item_1);
                 log_error(next_instruct(0), line, column);
                 break;
         
@@ -807,9 +713,10 @@ int ws_run()
             
             /* End running if there is no end program instruction */
             default:
+                log_error(no_more_instructions, line, column);
                 return 1;
         }
-
+        
         /* Debug Messages */
         // printf("%d\n", debug_int++);
         // printf("Current instruction: %2d, Int param: %ld\n", instruction, param);
@@ -817,59 +724,9 @@ int ws_run()
         // heap_dump();
         // debug_step();
     }
+    log_error(no_more_instructions, line, column);
 
     return 1;
-}
-
-void print_char(char output, int *curr_col, int *curr_row, int *term_col, int *term_row)
-{
-    int iterator;
-    
-    if (output >= 33 && output <= 126)
-    {
-        printf("%c", output);
-        *curr_col += 1;
-        if (*curr_col >= *term_col)
-        {
-            *curr_col = 0;
-            *curr_row += 1;
-        }
-    }
-    else if (output == 32)
-    {
-        printf(GREEN_BACK " " NOCOLOR);
-    }
-    else if (output == 9)
-    {
-        8 - (*curr_col % 8);
-        if (*curr_col + 8 - (*curr_col % 8) >= *term_col)
-        {
-            printf("\r\n");
-            *curr_col = 0;
-            *curr_row += 1;
-        }
-        do
-        {
-            printf(BLUE_BACK " " NOCOLOR);
-            *curr_col += 1;
-        } while (*curr_col % 8 != 0);
-    }
-    else if (output == '\n')
-    {
-        printf(RED_BACK " " NOCOLOR);
-        *curr_col += 1;
-        if (*curr_col >= *term_col)
-        {
-            *curr_row += 1;
-        }
-        printf("\r\n");
-        *curr_col = 0;
-        *curr_row += 1;
-    }
-
-    fflush(stdout);
-
-    return;
 }
 
 void print_help()
@@ -888,8 +745,6 @@ void print_help()
 
     return;
 }
-
-int calc_line_len();
 
 //    | Command                    | Parameters | Meaning                                                                                 |
 //    |----------------------------|------------|-----------------------------------------------------------------------------------------|

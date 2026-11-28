@@ -12,6 +12,14 @@ typedef struct error
 
 ERROR error_list[100];
 int curr_error_count = 0;
+char *file_name;
+
+void set_file_name(char *name)
+{
+    file_name = name;
+    
+    return;
+}
 
 void log_error(ERROR_CODE code, int line, int column)
 {
@@ -37,7 +45,7 @@ void print_errors()
 
     for (curr_error == 0; curr_error < curr_error_count; curr_error++)
     {
-        printf("%s:%d:%d: ", "hanoi.ws", error_list[curr_error].line, error_list[curr_error].column);
+        printf("%s:%d:%d: ", file_name, error_list[curr_error].line, error_list[curr_error].column);
         switch(error_list[curr_error].code)
         {
             case stack_underflow:
@@ -56,7 +64,7 @@ void print_errors()
                 printf("Null heap entry requested.\n");
                 break;
             case non_existent_label:
-                printf("Non-existent label encountered\n");
+                printf("Non-existent label encountered.\n");
                 break;
             case no_instructions:
                 printf("Program did not generate any instructions.\n");
@@ -66,6 +74,9 @@ void print_errors()
                 break;
             case unexpected_token:
                 printf("Unexpected token encountered.\n");
+                break;
+            case bad_input:
+                printf("Bad user input encountered.");
                 break;
             default:
                 printf("Unknown error.\n");

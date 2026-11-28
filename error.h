@@ -11,8 +11,11 @@ typedef enum error_code
     non_existent_label,
     no_instructions,
     no_more_instructions,
-    unexpected_token
+    unexpected_token,
+    bad_input
 } ERROR_CODE;
+
+void set_file_name(char *name);
 
 void log_error(ERROR_CODE code, int line, int column);
 

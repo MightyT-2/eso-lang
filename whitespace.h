@@ -1,4 +1,3 @@
-#include <stdio.h>
 #include <stdint.h>
 #ifndef _ERROR
 #include "error.h"
@@ -34,19 +33,19 @@ typedef enum instruction_codes
 } INSTRUCTION_CODES;
 
 /* Searches a file pointer for the next whitespace character */
-char find_next_token(FILE *source_file);
+char find_next_token(int *line, int *column);
 
 /* Converts whitespace bits to an instructor label */
-char *get_label(FILE *source_file);
+ERROR_CODE get_label(char **return_label, int *line, int *column);
 
 /* Converts whitespace bits to a 64 bit integer */
-int64_t get_int(FILE *source_file);
+ERROR_CODE get_int(int64_t *return_int, int *line, int *column);
 
 /* Debug function used to step through each instruction */
 void debug_step();
 
 /* Loads the instructions into a process */
-int ws_load(FILE *source_file);
+int ws_load();
 
 /* Run a whitespace process */
 int ws_run();
