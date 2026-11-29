@@ -49,7 +49,7 @@ char get_next_token(int *line, int *column)
 {
     char next_char;
 
-    while ((next_char = file_next_char(line, column)) != EOF && 
+    while ((next_char = io_next_char(line, column)) != EOF && 
 	       next_char != '+' && next_char != '-' &&
 		   next_char != '[' && next_char != ']' &&
 		   next_char != '<' && next_char != '>' &&
@@ -148,11 +148,11 @@ void bf_run()
                 break;
             case instruct_out:
                 read_cell(&value);
-                print_char(value);
+                io_print_char(value);
 				next_instruct(0);
                 break;
             case instruct_in:
-                scan_char((wchar_t *)&value);
+                io_scan_char((wchar_t *)&value);
                 write_cell(value);
 				next_instruct(0);
                 break;

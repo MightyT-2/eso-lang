@@ -15,7 +15,7 @@ int main(int argc, char *argv[])
 	{
 		if (strcmp(argv[1], "run") == 0)
 		{
-            init_file(argv[2]);
+            io_init_file(argv[2]);
 			bf_parse();
             if (count_error() == 0)
             {

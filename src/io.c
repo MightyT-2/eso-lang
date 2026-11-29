@@ -10,36 +10,40 @@
 #endif
 
 FILE *file;
-int line;
-int column;
+int curr_line;
+int cur_col;
 
-void print_char(wchar_t character)
+/*****************************************************************************/
+/*                                  USER IO                                  */
+/*****************************************************************************/
+
+void io_print_char(wchar_t value)
 {
-    printf("%lc", character);
+    printf("%lc", value);
 
     return;
 }
 
-void scan_char(wchar_t *character)
+void io_scan_char(wchar_t *value)
 {
-    scanf("%1lc", character);
+    scanf("%1lc", value);
 
     return;
 }
 
-void print_int(int64_t integer)
+void io_print_int(int64_t value)
 {
-    printf("%ld", integer);
+    printf("%ld", value);
 
     return;
 }
 
-ERROR_CODE scan_int(int64_t *return_int)
+ERROR_CODE io_scan_int(int64_t *value)
 {
     wchar_t character;
     int     is_negative;
     
-    *return_int = 0;
+    *value = 0;
     scanf("%lc", &character);
     if ((character == '-'))
     {
@@ -56,47 +60,51 @@ ERROR_CODE scan_int(int64_t *return_int)
         {
             return bad_input;
         }
-        *return_int *= 10;
-        *return_int += character - '0';
+        *value *= 10;
+        *value += character - '0';
         scanf("%lc", &character);
     }
     if (is_negative)
     {
-        *return_int = -*return_int;
+        *value = -*value;
     }
 
     return no_error;
 }
 
-void init_file(char *file_name)
+/*****************************************************************************/
+/*                                  FILE IO                                  */
+/*****************************************************************************/
+
+void io_init_file(char *file_name)
 {
     file = fopen(file_name, "r");
-    line = 0;
-    column = 0;
+    curr_line = 0;
+    cur_col = 0;
 
     return;
 }
 
-char file_next_char(int *return_line, int *return_column)
+char io_next_char(int *return_line, int *return_column)
 {
     char character = fgetc(file);
 
     if (return_line != 0)
     {
-        *return_line = line;
+        *return_line = curr_line;
     }
     if (return_column != 0)
     {
-        *return_column = column;
+        *return_column = cur_col;
     }
     if (character == '\n')
     {
-        line++;
-        column = 0;
+        curr_line++;
+        cur_col = 0;
     }
     else
     {
-        column++;
+        cur_col++;
     }
 
     return character;

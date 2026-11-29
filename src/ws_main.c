@@ -26,7 +26,7 @@ int main(int argc, char *argv[])
     else if (strcmp(argv[1], "run") == 0)
     {
         set_file_name(argv[2]);
-        init_file(argv[2]);
+        io_init_file(argv[2]);
 
         ws_load();
         if (count_error() == 0)

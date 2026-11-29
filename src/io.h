@@ -6,11 +6,11 @@
 
 #define _IO
 
-ERROR_CODE scan_int(int64_t *return_int);
-void print_char(wchar_t character);
-void scan_char(wchar_t *character);
-void print_int(int64_t integer);
+ERROR_CODE io_scan_int(int64_t *value);
+void io_print_char(wchar_t value);
+void io_scan_char(wchar_t *value);
+void io_print_int(int64_t value);
 
-void init_file(char *file_name);
+void io_init_file(char *file_name);
 
-char file_next_char(int *return_line, int *return_column);
+char io_next_char(int *return_line, int *return_column);

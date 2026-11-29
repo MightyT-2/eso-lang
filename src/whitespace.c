@@ -90,7 +90,7 @@ char find_next_token(int *line, int *column)
     /* Loop until a valid character is found */
     do
     {
-        next_char = file_next_char(line, column);
+        next_char = io_next_char(line, column);
     } while(next_char != ' ' && next_char != '\t' && next_char != '\n' && next_char != EOF);
     
     return next_char;
@@ -680,20 +680,20 @@ int ws_run()
             /* Output the character at the top of the stack */
             case instruct_output_c:
                 log_error(pop(&item_1), line, column);
-                print_char(item_1);
+                io_print_char(item_1);
                 log_error(next_instruct(0), line, column);
                 break;
             
             /* Output the integer at the top of the stack */
             case instruct_output_i:
                 log_error(pop(&item_1), line, column);
-                print_int(item_1);
+                io_print_int(item_1);
                 log_error(next_instruct(0), line, column);
                 break;
             
             /* Read a character and place it in a heap entry */
             case instruct_input_c:
-                scan_char((wchar_t *)&item_1);
+                io_scan_char((wchar_t *)&item_1);
                 log_error(pop(&item_2), line, column);
                 store(item_2, item_1);
                 log_error(next_instruct(0), line, column);
@@ -701,7 +701,7 @@ int ws_run()
             
             /* Read an integer and place it in a heap entry */
             case instruct_input_i:
-                log_error(scan_int(&item_1), line, column);
+                log_error(io_scan_int(&item_1), line, column);
                 log_error(pop(&item_2), line, column);
                 store(item_2, item_1);
                 log_error(next_instruct(0), line, column);
