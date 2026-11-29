@@ -24,7 +24,6 @@
 #include "io.h"
 #endif
 
-
 #define NOCOLOR                  "\x1b[0m"
 #define RED_FORE                 "\x1b[31m"
 #define GREEN_FORE               "\x1b[32m"
@@ -39,6 +38,33 @@
 #define MAGENTA_BACK             "\x1b[45m"
 #define CYAN_BACK                "\x1b[46m"
 #define STD_OUTPUT               1
+
+typedef enum instruction_codes
+{
+    instruct_push,
+    instruct_copy,
+    instruct_slide,
+    instruct_dup,
+    instruct_swap,
+    instruct_discard,
+    instruct_add,
+    instruct_sub,
+    instruct_multi,
+    instruct_div,
+    instruct_mod,
+    instruct_store,
+    instruct_fetch,
+    instruct_output_c,
+    instruct_output_i,
+    instruct_input_c,
+    instruct_input_i,
+    instruct_call,
+    instruct_jump,
+    instruct_jump_zero,
+    instruct_jump_neg,
+    instruct_return,
+    instruct_end
+} INSTRUCTION_CODES;
 
 typedef struct strchar
 {
@@ -272,7 +298,7 @@ int ws_load()
                     // 1  | [Space][Space] | Number | Push a number to the stack |
                     case ' ':
                         log_error(get_int(&next_int, &line_2, &column_2), line_2, column_2);
-                        add_instruction(instruct_push, next_int, NULL, line_1, column_1);
+                        add_instruction(instruct_push, next_int, NULL, line_1, column_1, 0);
                         break;
 
                     case '\t':
@@ -281,13 +307,13 @@ int ws_load()
                             // 2  | [Space][Tab][Space] | Number | Copy the nth item on the stack (given by the argument) onto the top of the stack (v0.3) |
                             case ' ':
                                 log_error(get_int(&next_int, &line_2, &column_2), line_2, column_2);
-                                add_instruction(instruct_copy, next_int, NULL, line_1, column_1);
+                                add_instruction(instruct_copy, next_int, NULL, line_1, column_1, 0);
                                 break;
                             
                             // 3  | [Space][Tab][LF] | Number | Slide n items off the stack, keeping the top item (v0.3) |
                             case '\n':
                                 log_error(get_int(&next_int, &line_2, &column_2), line_2, column_2);
-                                add_instruction(instruct_slide, next_int, NULL, line_1, column_1);
+                                add_instruction(instruct_slide, next_int, NULL, line_1, column_1, 0);
                                 break;
 
                             default:
@@ -301,17 +327,17 @@ int ws_load()
                         {
                             // 4  | [Space][LF][Space] | - | Duplicate the top item on the stack |
                             case ' ':
-                                add_instruction(instruct_dup, 0, NULL, line_1, column_1);
+                                add_instruction(instruct_dup, 0, NULL, line_1, column_1, 0);
                                 break;
 
                             // 5  | [Space][LF][Tab] | - | Swap the top two items on the stack |
                             case '\t':
-                                add_instruction(instruct_swap, 0, NULL, line_1, column_1);
+                                add_instruction(instruct_swap, 0, NULL, line_1, column_1, 0);
                                 break;
 
                             // 6  | [Space][LF][LF] | - | Discard the top item on the stack |
                             case '\n':
-                                add_instruction(instruct_discard, 0, NULL, line_1, column_1);
+                                add_instruction(instruct_discard, 0, NULL, line_1, column_1, 0);
                                 break;
 
                             default:
@@ -337,17 +363,17 @@ int ws_load()
                                 {
                                     // 7  | [Tab][Space][Space][Space] | - | Addition |
                                     case ' ':
-                                        add_instruction(instruct_add, 0, NULL, line_1, column_1);
+                                        add_instruction(instruct_add, 0, NULL, line_1, column_1, 0);
                                         break;
                                     
                                     // 8  | [Tab][Space][Space][Tab] | - | Subtraction |
                                     case '\t':
-                                        add_instruction(instruct_sub, 0, NULL, line_1, column_1);
+                                        add_instruction(instruct_sub, 0, NULL, line_1, column_1, 0);
                                         break;
 
                                     // 9  | [Tab][Space][Space][LF] | - | Multiplication |
                                     case '\n':
-                                        add_instruction(instruct_multi, 0, NULL, line_1, column_1);
+                                        add_instruction(instruct_multi, 0, NULL, line_1, column_1, 0);
                                         break;
 
                                     default:
@@ -360,12 +386,12 @@ int ws_load()
                                 {
                                     // 10 | [Tab][Space][Tab][Space] | - | Integer Division |
                                     case ' ':
-                                        add_instruction(instruct_div, 0, NULL, line_1, column_1);
+                                        add_instruction(instruct_div, 0, NULL, line_1, column_1, 0);
                                         break;
                                     
                                     // 11 | [Tab][Space][Tab][Tab] | - | Modulo |
                                     case '\t':
-                                        add_instruction(instruct_mod, 0, NULL, line_1, column_1);
+                                        add_instruction(instruct_mod, 0, NULL, line_1, column_1, 0);
                                         break;
 
                                     default:
@@ -384,12 +410,12 @@ int ws_load()
                         {
                             // 12 | [Tab][Tab][Space] | - | Store |
                             case ' ':
-                                add_instruction(instruct_store, 0, NULL, line_1, column_1);
+                                add_instruction(instruct_store, 0, NULL, line_1, column_1, 0);
                                 break;
                             
                             // 13 | [Tab][Tab][Tab] | - | Retrieve |
                             case '\t':
-                                add_instruction(instruct_fetch, 0, NULL, line_1, column_1);
+                                add_instruction(instruct_fetch, 0, NULL, line_1, column_1, 0);
                                 break;
 
                             default:
@@ -406,12 +432,12 @@ int ws_load()
                                 {
                                     // 14 | [Tab][LF][Space][Space] | - | Output the character at the top of the stack |
                                     case ' ':
-                                        add_instruction(instruct_output_c, 0, NULL, line_1, column_1);
+                                        add_instruction(instruct_output_c, 0, NULL, line_1, column_1, 0);
                                         break;
                                     
                                     // 15 | [Tab][LF][Space][Tab] | - | Output the number at the top of the stack |
                                     case '\t':
-                                        add_instruction(instruct_output_i, 0, NULL, line_1, column_1);
+                                        add_instruction(instruct_output_i, 0, NULL, line_1, column_1, 0);
                                         break;
 
                                     default:
@@ -424,12 +450,12 @@ int ws_load()
                                 {
                                     // 16 | [Tab][LF][Tab][Space] | - | Read a character and place it in the location given by the top of the stack |
                                     case ' ':
-                                        add_instruction(instruct_input_c, 0, NULL, line_1, column_1);
+                                        add_instruction(instruct_input_c, 0, NULL, line_1, column_1, 0);
                                         break;
                                     
                                     // 17 | [Tab][LF][Tab][Tab] | - | Read a number and place it in the location given by the top of the stack |
                                     case '\t':
-                                        add_instruction(instruct_input_i, 0, NULL, line_1, column_1);
+                                        add_instruction(instruct_input_i, 0, NULL, line_1, column_1, 0);
                                         break;
 
                                     default:
@@ -463,13 +489,13 @@ int ws_load()
                             // 18 | [LF][Space][Tab] | Label | Call a subroutine |
                             case '\t':
                                 log_error(get_label(&next_label, &line_2, &column_2), line_2, column_2);
-                                add_instruction(instruct_call, 0, next_label, line_1, column_1);
+                                add_instruction(instruct_call, 0, next_label, line_1, column_1, 0);
                                 break;
 
                             // 19 | [LF][Space][LF] | Label | Jump unconditionally to a label |
                             case '\n':
                                 log_error(get_label(&next_label, &line_2, &column_2), line_2, column_2);
-                                add_instruction(instruct_jump, 0, next_label, line_1, column_1);
+                                add_instruction(instruct_jump, 0, next_label, line_1, column_1, 0);
                                 break;
 
                             default:
@@ -483,18 +509,18 @@ int ws_load()
                             // 20 | [LF][Tab][Space] | Label | Jump to a label if the top of the stack is zero |
                             case ' ':
                                 log_error(get_label(&next_label, &line_2, &column_2), line_2, column_2);
-                                add_instruction(instruct_jump_zero, 0, next_label, line_1, column_1);
+                                add_instruction(instruct_jump_zero, 0, next_label, line_1, column_1, 0);
                                 break;
 
                             // 21 | [LF][Tab][Tab] | Label | Jump to a label if the top of the stack is negative |
                             case '\t':
                                 log_error(get_label(&next_label, &line_2, &column_2), line_2, column_2);
-                                add_instruction(instruct_jump_neg, 0, next_label, line_1, column_1);
+                                add_instruction(instruct_jump_neg, 0, next_label, line_1, column_1, 0);
                                 break;
 
                             // 22 | [LF][Tab][LF] | - | End a subroutine and transfer control back to the caller |
                             case '\n':
-                                add_instruction(instruct_return, 0, NULL, line_1, column_1);
+                                add_instruction(instruct_return, 0, NULL, line_1, column_1, 0);
                                 break;
 
                             default:
@@ -507,7 +533,7 @@ int ws_load()
                         {
                             // 23 | [LF][LF][LF] | - | End the program |
                             case '\n':
-                                add_instruction(instruct_end, 0, NULL, line_1, column_1);
+                                add_instruction(instruct_end, 0, NULL, line_1, column_1, 0);
                                 break;
 
                             default:
@@ -718,11 +744,11 @@ int ws_run()
         }
         
         /* Debug Messages */
-        // printf("%d\n", debug_int++);
-        // printf("Current instruction: %2d, Int param: %ld\n", instruction, param);
-        // stack_dump();
-        // heap_dump();
-        // debug_step();
+        printf("%d\n", debug_int++);
+        printf("Current instruction: %2d, Int param: %ld\n", instruction, param);
+        stack_dump();
+        heap_dump();
+        debug_step();
     }
     log_error(no_more_instructions, line, column);
 

@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include <stddef.h>
 #ifndef _ERROR
 #include "error.h"
 #endif

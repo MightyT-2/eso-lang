@@ -5,33 +5,6 @@
 
 #define _WHITESPACE
 
-typedef enum instruction_codes
-{
-    instruct_push,
-    instruct_copy,
-    instruct_slide,
-    instruct_dup,
-    instruct_swap,
-    instruct_discard,
-    instruct_add,
-    instruct_sub,
-    instruct_multi,
-    instruct_div,
-    instruct_mod,
-    instruct_store,
-    instruct_fetch,
-    instruct_output_c,
-    instruct_output_i,
-    instruct_input_c,
-    instruct_input_i,
-    instruct_call,
-    instruct_jump,
-    instruct_jump_zero,
-    instruct_jump_neg,
-    instruct_return,
-    instruct_end
-} INSTRUCTION_CODES;
-
 /* Searches a file pointer for the next whitespace character */
 char find_next_token(int *line, int *column);
 

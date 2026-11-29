@@ -1,9 +1,9 @@
-# Brainf
+# Brainfrick
 
-Brainf operates on an array of memory cells, each initially set to zero. (In the original implementation, the array was 30,000 cells long, but this may not be part of the language specification; different sizes for the array length and cell size give different variants of the language). There is a pointer, initially pointing to the first memory cell. The commands are:
+Brainfrick operates on a tape of memory cells, each initially set to zero. The length of the tape is 30,000 cells. There is a pointer, initially pointing to the first memory cell. The commands are:
 
 | Command | Description                                                        |
-|---------|--------------------------------------------------------------------|
+| ------- | ------------------------------------------------------------------ |
 | >       | Move the pointer to the right                                      |
 | <       | Move the pointer to the left                                       |
 | +       | Increment the memory cell at the pointer                           |

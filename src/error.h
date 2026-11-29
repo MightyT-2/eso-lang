@@ -12,7 +12,9 @@ typedef enum error_code
     no_instructions,
     no_more_instructions,
     unexpected_token,
-    bad_input
+    bad_input,
+    end_of_tape,
+    null_instruction
 } ERROR_CODE;
 
 void set_file_name(char *name);

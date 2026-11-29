@@ -1,6 +1,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdio.h>
 #ifndef _INSTRUCTION
 #include "instruction.h"
 #endif
@@ -13,22 +14,23 @@
 typedef struct instruction
 {
     int                instruct_num,
+                       instruct_code,
                        line,
                        column;
     int64_t            param;
     struct instruction *next_instruct;
     struct instruction *jump_instruct;
-} instruction;
+} INSTRUCTION;
 
 typedef struct label
 {
-    instruction  *instruct_loc;
+    INSTRUCTION  *instruct_loc;
     char         *label_id;
     struct label *next_label;
 } label;
 
-instruction *program = 0;
-instruction *curr_instruct = 0;
+INSTRUCTION *program = 0;
+INSTRUCTION *curr_instruct = 0;
 
 label *source_labels = 0;
 label *curr_source_label = 0;
@@ -36,82 +38,46 @@ label *curr_source_label = 0;
 label *dest_labels = 0;
 label *curr_dest_label = 0;
 
-instruction *call_stack[CALL_STACK_SIZE] = {0};
+INSTRUCTION *call_stack[CALL_STACK_SIZE] = {0};
 int         call_stack_top = 0;
 
-ERROR_CODE cs_push(instruction *item)
-{
-    if (call_stack_top >= CALL_STACK_SIZE)
-    {
-        return call_stack_overflow;
-    }
-    call_stack[call_stack_top] = item;
-    call_stack_top++;
-    
-    return no_error;
-}
+int instruct_count = 0;
 
-/* TODO: error handling */
-ERROR_CODE cs_pop(instruction **item)
-{
-    if (call_stack_top <= 0)
-    {
-        return call_stack_underflow;
-    }
-    call_stack_top--;
-    if (item != 0)
-    {
-        *item = call_stack[call_stack_top];
-    }
-    
-    return no_error;
-}
+ERROR_CODE cs_push(INSTRUCTION *item);
+ERROR_CODE cs_pop(INSTRUCTION **item);
+ERROR_CODE cs_peek(int index, INSTRUCTION **item);
+int cs_is_empty();
+int cs_stack_size();
 
-/* TODO: error handling */
-ERROR_CODE cs_peek(int index, instruction **item)
-{
-    if (index > call_stack_top)
-    {
-        return call_stack_underflow;
-    }
-    *item = call_stack[call_stack_top - index];
+/********************************************************/
+/*                      ASSEMBLING                      */
+/********************************************************/
 
-    return no_error;
-}
-
-int cs_is_empty()
-{
-    if (call_stack_top == 0)
-    {
-        return 1;
-    }
-
-    return 0;
-}
-
-int cs_stack_size()
-{
-    return CALL_STACK_SIZE;
-}
-
-void add_instruction(int code, int64_t param, char *p_label, int line, int column)
+void add_instruction(int code, int64_t param, char *p_label, int line, int column, int *instr_num)
 {
 
     /* Add new instruction */
     if (program == 0)
     {
-        program = calloc(1, sizeof(instruction));
+        program = calloc(1, sizeof(INSTRUCTION));
         curr_instruct = program;
     }
     else
     {
-        curr_instruct->next_instruct = calloc(1, sizeof(instruction));
+        curr_instruct->next_instruct = calloc(1, sizeof(INSTRUCTION));
         curr_instruct = curr_instruct->next_instruct;
     }
-    curr_instruct->instruct_num = code;
+    curr_instruct->instruct_code = code;
     curr_instruct->param = param;
     curr_instruct->line = line;
     curr_instruct->column = column;
+    if (instr_num != 0)
+    {
+        *instr_num = instruct_count;
+    }
+    curr_instruct->instruct_num = instruct_count;
+    // printf("%d %d %d %d\n", instruct_count, code, line, column);
+    instruct_count++;
 
     /* Add label */
     if (p_label != 0)
@@ -188,6 +154,34 @@ ERROR_CODE connect_labels()
     return no_error;
 }
 
+ERROR_CODE add_connection(int source_num, int dest_num)
+{
+    INSTRUCTION *source_instr = program;
+    INSTRUCTION *dest_instr = program;
+
+    while (source_instr->instruct_num != source_num && source_instr != 0)
+    {
+        source_instr = source_instr->next_instruct;
+    }
+    while (dest_instr->instruct_num != dest_num && dest_instr != 0)
+    {
+        dest_instr = dest_instr->next_instruct;
+    }
+    if (source_instr == 0 || dest_instr == 0)
+    {
+        return null_instruction;
+    }
+    source_instr->jump_instruct = dest_instr;
+
+    // printf("%d -> %d\n", source_num, dest_num);
+
+    return no_error;
+}
+
+/*************************************************************************/
+/*                               EXECUTION                               */
+/*************************************************************************/
+
 ERROR_CODE start_program()
 {
     curr_instruct = program;
@@ -199,12 +193,24 @@ ERROR_CODE start_program()
     return no_error;
 }
 
-void get_instruct(int *instruct_num, int64_t *param, int *line, int *column)
+void get_instruct(int *instruct_code, int64_t *param, int *line, int *column)
 {
-    *param = curr_instruct->param;
-    *instruct_num = curr_instruct->instruct_num;
-    *line = curr_instruct->line;
-    *column = curr_instruct->column;
+    if (instruct_code != 0)
+    {
+        *instruct_code = curr_instruct->instruct_code;
+    }
+    if (param != 0)
+    {
+        *param = curr_instruct->param;
+    }
+    if (line != 0)
+    {
+        *line = curr_instruct->line;
+    }
+    if (column != 0)
+    {
+        *column = curr_instruct->column;
+    }
 
     return;
 }
@@ -241,3 +247,59 @@ ERROR_CODE return_subroutine()
     return cs_pop(&curr_instruct);
 }
 
+/********************************************************************************/
+/*                                  CALL STACK                                  */
+/********************************************************************************/
+
+ERROR_CODE cs_push(INSTRUCTION *item)
+{
+    if (call_stack_top >= CALL_STACK_SIZE)
+    {
+        return call_stack_overflow;
+    }
+    call_stack[call_stack_top] = item;
+    call_stack_top++;
+    
+    return no_error;
+}
+
+ERROR_CODE cs_pop(INSTRUCTION **item)
+{
+    if (call_stack_top <= 0)
+    {
+        return call_stack_underflow;
+    }
+    call_stack_top--;
+    if (item != 0)
+    {
+        *item = call_stack[call_stack_top];
+    }
+    
+    return no_error;
+}
+
+ERROR_CODE cs_peek(int index, INSTRUCTION **item)
+{
+    if (index > call_stack_top)
+    {
+        return call_stack_underflow;
+    }
+    *item = call_stack[call_stack_top - index];
+
+    return no_error;
+}
+
+int cs_is_empty()
+{
+    if (call_stack_top == 0)
+    {
+        return 1;
+    }
+
+    return 0;
+}
+
+int cs_stack_size()
+{
+    return CALL_STACK_SIZE;
+}
