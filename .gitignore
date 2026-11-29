@@ -2,7 +2,9 @@
 
 *.bf
 *.ws
+*.chef
 brainfrick
 whitespace
+chef
 
 testprograms
