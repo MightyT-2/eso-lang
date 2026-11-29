@@ -1,8 +1,10 @@
 *.pdf
 
 *.bf
+*.spl
 *.ws
 brainfrick
+shakespeare
 whitespace
 
 testprograms
